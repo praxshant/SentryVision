@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SentryVision - Intelligent Surveillance Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .gradient-bg { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .glass-effect { backdrop-filter: blur(10px); background: rgba(255, 255, 255, 0.1); }
+        .card-hover { transition: all 0.3s ease; }
+        .card-hover:hover { transform: translateY(-5px); box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); }
+        .status-indicator { animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        .video-container { position: relative; overflow: hidden; border-radius: 12px; }
+        .roi-canvas { position: absolute; left: 0; top: 0; z-index: 10; pointer-events: none; }
+        .event-card { transition: all 0.3s ease; }
+        .event-card:hover { transform: scale(1.02); }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Navigation -->
+    <nav class="gradient-bg shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0">
+                        <i class="fas fa-shield-alt text-white text-2xl mr-3"></i>
+                        <span class="text-white font-bold text-xl">SentryVision</span>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <a href="/" class="text-white hover:text-gray-200 px-3 py-2 rounded-md text-sm font-medium">
+                        <i class="fas fa-tachometer-alt mr-2"></i>Dashboard
+                    </a>
+                    <a href="/logs" class="text-white hover:text-gray-200 px-3 py-2 rounded-md text-sm font-medium">
+                        <i class="fas fa-list-alt mr-2"></i>Logs
+                    </a>
+                    <a href="/video-analytics" class="text-white hover:text-gray-200 px-3 py-2 rounded-md text-sm font-medium">
+                        <i class="fas fa-chart-line mr-2"></i>Analytics
+                    </a>
+                    <a href="/settings" class="text-white hover:text-gray-200 px-3 py-2 rounded-md text-sm font-medium">
+                        <i class="fas fa-cog mr-2"></i>Settings
+                    </a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Header Section -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-gray-900 mb-2">Intelligent Surveillance Dashboard</h1>
+            <p class="text-lg text-gray-600">Real-time object detection and threat analysis</p>
+        </div>
+
+        <!-- Status Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div class="bg-white rounded-lg shadow-md p-6 card-hover">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-full bg-blue-100 text-blue-600">
+                        <i class="fas fa-video text-xl"></i>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-sm font-medium text-gray-600">System Status</p>
+                        <p class="text-2xl font-semibold text-gray-900" id="system-status">Active</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-lg shadow-md p-6 card-hover">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-full bg-green-100 text-green-600">
+                        <i class="fas fa-eye text-xl"></i>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-sm font-medium text-gray-600">Detection Active</p>
+                        <p class="text-2xl font-semibold text-gray-900" id="detection-status">Yes</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-lg shadow-md p-6 card-hover">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-full bg-yellow-100 text-yellow-600">
+                        <i class="fas fa-exclamation-triangle text-xl"></i>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-sm font-medium text-gray-600">Events Today</p>
+                        <p class="text-2xl font-semibold text-gray-900" id="events-today">0</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-lg shadow-md p-6 card-hover">
+                <div class="flex items-center">
+                    <div class="p-3 rounded-full bg-purple-100 text-purple-600">
+                        <i class="fas fa-clock text-xl"></i>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-sm font-medium text-gray-600">Uptime</p>
+                        <p class="text-2xl font-semibold text-gray-900" id="uptime">00:00:00</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content Tabs -->
+        <div class="bg-white rounded-lg shadow-md mb-8">
+            <div class="border-b border-gray-200">
+                <nav class="-mb-px flex space-x-8 px-6" aria-label="Tabs">
+                    <button class="tab-button border-b-2 border-blue-500 text-blue-600 whitespace-nowrap py-4 px-1 text-sm font-medium" data-tab="live">
+                        <i class="fas fa-broadcast-tower mr-2"></i>Live Monitoring
+                    </button>
+                    <button class="tab-button border-b-2 border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 text-sm font-medium" data-tab="intrusions">
+                        <i class="fas fa-images mr-2"></i>Event Gallery
+                    </button>
+                    <button class="tab-button border-b-2 border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 text-sm font-medium" data-tab="recordings">
+                        <i class="fas fa-video mr-2"></i>Recordings
+                    </button>
+                    <button class="tab-button border-b-2 border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300 whitespace-nowrap py-4 px-1 text-sm font-medium" data-tab="analytics">
+                        <i class="fas fa-chart-bar mr-2"></i>Analytics
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Tab Content -->
+            <div class="p-6">
+                <!-- Live Monitoring Tab -->
+                <div id="live" class="tab-content active">
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Video Feed -->
+                        <div class="lg:col-span-2">
+                            <div class="bg-gray-900 rounded-lg overflow-hidden">
+                                <div class="p-4 bg-gray-800 text-white">
+                                    <h3 class="text-lg font-semibold">
+                                        <i class="fas fa-video mr-2"></i>Live Video Feed
+                                    </h3>
+                                </div>
+                                <div class="video-container">
+                                    <img id="video-feed" src="/video_feed" alt="Live Video Feed" class="w-full h-auto">
+                                    <canvas id="roi-canvas" class="roi-canvas"></canvas>
+                                </div>
+                                <div class="p-4 bg-gray-800">
+                                    <div class="flex flex-wrap gap-2">
+                                        <button id="toggle-detection" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                                            <i class="fas fa-play mr-2"></i>Start Detection
+                                        </button>
+                                        <button id="toggle-recording" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                                            <i class="fas fa-record-vinyl mr-2"></i>Start Recording
+                                        </button>
+                                        <button id="clear-roi" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                                            <i class="fas fa-eraser mr-2"></i>Clear ROI
+                                        </button>
+                                        <button id="save-roi" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                                            <i class="fas fa-save mr-2"></i>Save ROI
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Controls Panel -->
+                        <div class="space-y-6">
+                            <!-- Video Source Selection -->
+                            <div class="bg-white rounded-lg shadow-md p-6">
+                                <h3 class="text-lg font-semibold text-gray-900 mb-4">
+                                    <i class="fas fa-cog mr-2"></i>Video Source
+                                </h3>
+                                <form id="source-form" class="space-y-4">
+                                    <div class="space-y-2">
+                                        <label class="flex items-center">
+                                            <input type="radio" name="source_type" value="webcam" class="mr-2" checked>
+                                            <span class="text-sm font-medium text-gray-700">Webcam</span>
+                                        </label>
+                                        <label class="flex items-center">
+                                            <input type="radio" name="source_type" value="rtsp" class="mr-2">
+                                            <span class="text-sm font-medium text-gray-700">RTSP Stream</span>
+                                        </label>
+                                        <label class="flex items-center">
+                                            <input type="radio" name="source_type" value="file" class="mr-2">
+                                            <span class="text-sm font-medium text-gray-700">Video File</span>
+                                        </label>
+                                    </div>
+                                    
+                                    <div id="rtsp-input" class="hidden">
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">RTSP URL</label>
+                                        <input type="text" id="rtsp-url" placeholder="rtsp://..." class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    </div>
+                                    
+                                    <div id="file-input" class="hidden">
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">Video File</label>
+                                        <input type="file" id="video-file" accept="video/*" class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                    </div>
+                                    
+                                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors">
+                                        <i class="fas fa-connectdevelop mr-2"></i>Connect
+                                    </button>
+                                </form>
+                            </div>
+
+                            <!-- Detection Settings -->
+                            <div class="bg-white rounded-lg shadow-md p-6">
+                                <h3 class="text-lg font-semibold text-gray-900 mb-4">
+                                    <i class="fas fa-sliders-h mr-2"></i>Detection Settings
+                                </h3>
+                                <div class="space-y-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">Motion Threshold</label>
+                                        <input type="range" id="motion-threshold" min="1" max="100" value="25" class="w-full">
+                                        <div class="flex justify-between text-xs text-gray-500">
+                                            <span>1</span>
+                                            <span id="motion-value">25</span>
+                                            <span>100</span>
+                                        </div>
+                                    </div>
+                                    
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">Min Object Area</label>
+                                        <input type="range" id="min-area" min="10" max="1000" value="100" class="w-full">
+                                        <div class="flex justify-between text-xs text-gray-500">
+                                            <span>10</span>
+                                            <span id="min-area-value">100</span>
+                                            <span>1000</span>
+                                        </div>
+                                    </div>
+                                    
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">Max Object Area</label>
+                                        <input type="range" id="max-area" min="500" max="5000" value="2500" class="w-full">
+                                        <div class="flex justify-between text-xs text-gray-500">
+                                            <span>500</span>
+                                            <span id="max-area-value">2500</span>
+                                            <span>5000</span>
+                                        </div>
+                                    </div>
+                                    
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700 mb-2">Min Speed</label>
+                                        <input type="range" id="min-speed" min="1" max="200" value="50" class="w-full">
+                                        <div class="flex justify-between text-xs text-gray-500">
+                                            <span>1</span>
+                                            <span id="min-speed-value">50</span>
+                                            <span>200</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Event Gallery Tab -->
+                <div id="intrusions" class="tab-content hidden">
+                    <div class="mb-6">
+                        <h3 class="text-2xl font-bold text-gray-900 mb-4">Event Gallery</h3>
+                        <div class="flex gap-4 mb-4">
+                            <input type="date" id="start-date" class="px-3 py-2 border border-gray-300 rounded-md">
+                            <input type="date" id="end-date" class="px-3 py-2 border border-gray-300 rounded-md">
+                            <button id="filter-events" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md">
+                                <i class="fas fa-filter mr-2"></i>Filter
+                            </button>
+                        </div>
+                    </div>
+                    <div id="events-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <!-- Events will be populated here -->
+                    </div>
+                </div>
+
+                <!-- Recordings Tab -->
+                <div id="recordings" class="tab-content hidden">
+                    <div class="mb-6">
+                        <h3 class="text-2xl font-bold text-gray-900 mb-4">Video Recordings</h3>
+                        <div class="flex gap-4">
+                            <button id="start-recording" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-md">
+                                <i class="fas fa-record-vinyl mr-2"></i>Start Recording
+                            </button>
+                            <button id="stop-recording" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-md hidden">
+                                <i class="fas fa-stop mr-2"></i>Stop Recording
+                            </button>
+                        </div>
+                    </div>
+                    <div id="recordings-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        <!-- Recordings will be populated here -->
+                    </div>
+                </div>
+
+                <!-- Analytics Tab -->
+                <div id="analytics" class="tab-content hidden">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="bg-white rounded-lg shadow-md p-6">
+                            <h3 class="text-lg font-semibold text-gray-900 mb-4">Events Over Time</h3>
+                            <canvas id="events-chart" width="400" height="200"></canvas>
+                        </div>
+                        <div class="bg-white rounded-lg shadow-md p-6">
+                            <h3 class="text-lg font-semibold text-gray-900 mb-4">Detection Statistics</h3>
+                            <canvas id="stats-chart" width="400" height="200"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript -->
+    <script src="https://cdn.jsdelivr.net/npm/socket.io@4.7.0/client/dist/socket.io.min.js"></script>
+    <script>
+        // Tab functionality
+        document.querySelectorAll('.tab-button').forEach(button => {
+            button.addEventListener('click', () => {
+                const tabName = button.dataset.tab;
+                
+                // Update button states
+                document.querySelectorAll('.tab-button').forEach(btn => {
+                    btn.classList.remove('border-blue-500', 'text-blue-600');
+                    btn.classList.add('border-transparent', 'text-gray-500');
+                });
+                button.classList.remove('border-transparent', 'text-gray-500');
+                button.classList.add('border-blue-500', 'text-blue-600');
+                
+                // Show/hide tab content
+                document.querySelectorAll('.tab-content').forEach(content => {
+                    content.classList.add('hidden');
+                });
+                document.getElementById(tabName).classList.remove('hidden');
+            });
+        });
+
+        // Range input value display
+        document.getElementById('motion-threshold').addEventListener('input', (e) => {
+            document.getElementById('motion-value').textContent = e.target.value;
+        });
+        
+        document.getElementById('min-area').addEventListener('input', (e) => {
+            document.getElementById('min-area-value').textContent = e.target.value;
+        });
+        
+        document.getElementById('max-area').addEventListener('input', (e) => {
+            document.getElementById('max-area-value').textContent = e.target.value;
+        });
+        
+        document.getElementById('min-speed').addEventListener('input', (e) => {
+            document.getElementById('min-speed-value').textContent = e.target.value;
+        });
+
+        // Source type change handling
+        document.querySelectorAll('input[name="source_type"]').forEach(radio => {
+            radio.addEventListener('change', (e) => {
+                document.getElementById('rtsp-input').classList.add('hidden');
+                document.getElementById('file-input').classList.add('hidden');
+                
+                if (e.target.value === 'rtsp') {
+                    document.getElementById('rtsp-input').classList.remove('hidden');
+                } else if (e.target.value === 'file') {
+                    document.getElementById('file-input').classList.remove('hidden');
+                }
+            });
+        });
+
+        // Initialize charts
+        const eventsCtx = document.getElementById('events-chart').getContext('2d');
+        const eventsChart = new Chart(eventsCtx, {
+            type: 'line',
+            data: {
+                labels: ['00:00', '04:00', '08:00', '12:00', '16:00', '20:00'],
+                datasets: [{
+                    label: 'Events',
+                    data: [0, 2, 5, 3, 8, 4],
+                    borderColor: 'rgb(59, 130, 246)',
+                    backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                    tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        position: 'top',
+                    }
+                }
+            }
+        });
+
+        const statsCtx = document.getElementById('stats-chart').getContext('2d');
+        const statsChart = new Chart(statsCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Thrown Objects', 'Natural Motion', 'False Positives'],
+                datasets: [{
+                    data: [65, 25, 10],
+                    backgroundColor: [
+                        'rgb(34, 197, 94)',
+                        'rgb(59, 130, 246)',
+                        'rgb(239, 68, 68)'
+                    ]
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                    }
+                }
+            }
+        });
+
+        // Socket.IO connection
+        const socket = io();
+        
+        socket.on('connect', () => {
+            console.log('Connected to server');
+            document.getElementById('system-status').textContent = 'Connected';
+        });
+        
+        socket.on('disconnect', () => {
+            console.log('Disconnected from server');
+            document.getElementById('system-status').textContent = 'Disconnected';
+        });
+        
+        socket.on('event_detected', (data) => {
+            console.log('Event detected:', data);
+            // Update event count
+            const currentCount = parseInt(document.getElementById('events-today').textContent);
+            document.getElementById('events-today').textContent = currentCount + 1;
+            
+            // Show notification
+            showNotification('Event Detected', `Object detected at ${data.timestamp}`);
+        });
+
+        function showNotification(title, message) {
+            if ('Notification' in window && Notification.permission === 'granted') {
+                new Notification(title, { body: message });
+            }
+        }
+
+        // Request notification permission
+        if ('Notification' in window) {
+            Notification.requestPermission();
+        }
+    </script>
+</body>
+</html>
